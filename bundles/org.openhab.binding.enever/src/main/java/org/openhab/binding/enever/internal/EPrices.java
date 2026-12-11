@@ -125,4 +125,15 @@ public class EPrices {
 
         return price;
     }
+
+    public EneVerPrice getHourlyPriceFor(ZonedDateTime datetime) {
+        var start = datetime.withMinute(0).withSecond(0).withNano(0);
+        var end = start.plusHours(1);
+
+        var price = allPrices.stream()
+                .filter(ep -> ep.getDatumTijd().isAfter(start.minusSeconds(1)) && ep.getDatumTijd().isBefore(end))
+                .collect(Collectors.averagingDouble(EneVerPrice::getPrijs));
+
+        return new EneVerPrice(start, price, 0.0);
+    }
 }

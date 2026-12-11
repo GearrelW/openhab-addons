@@ -43,9 +43,13 @@
 				<label>Peak price Hour</label>
 				<description>Hour with the highest price for the day</description>
 			</channel>
+			<channel id="electricity-hourly-price" typeId="channel-price">
+				<label>Electricity Hourly Price</label>
+				<description>This channel provides the average hourly electricity price</description>
+			</channel>
 		</channels>
 		<properties>
-			<property name="thingTypeVersion">4</property>
+			<property name="thingTypeVersion">5</property>
 		</properties>
 
 		<config-description>

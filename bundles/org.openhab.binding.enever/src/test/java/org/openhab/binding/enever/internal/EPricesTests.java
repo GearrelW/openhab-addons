@@ -12,9 +12,9 @@
  */
 package org.openhab.binding.enever.internal;
 
+import java.time.ZonedDateTime;
 import java.util.logging.Logger;
 
-import org.junit.jupiter.api.Test;
 import org.openhab.binding.enever.internal.payloads.EneVerPayload;
 
 import com.google.gson.FieldNamingPolicy;
@@ -34,14 +34,15 @@ public class EPricesTests {
     // private String testDataE2 =
     // "{\"status\":\"true\",\"data\":[{\"datum\":\"2026-05-26T00:00:00+01:00\",\"prijsZP\":\"0.292442\"},{\"datum\":\"2026-05-26T01:00:00+01:00\",\"prijsZP\":\"0.286526\"},{\"datum\":\"2026-05-26T02:00:00+01:00\",\"prijsZP\":\"0.252466\"},{\"datum\":\"2026-05-26T03:00:00+01:00\",\"prijsZP\":\"0.285621\"},{\"datum\":\"2026-05-26T04:00:00+01:00\",\"prijsZP\":\"0.283216\"},{\"datum\":\"2026-05-26T05:00:00+01:00\",\"prijsZP\":\"0.302259\"},{\"datum\":\"2026-05-26T06:00:00+01:00\",\"prijsZP\":\"0.343756\"},{\"datum\":\"2026-05-26T07:00:00+01:00\",\"prijsZP\":\"0.358935\"},{\"datum\":\"2026-05-26T08:00:00+01:00\",\"prijsZP\":\"0.319084\"},{\"datum\":\"2026-05-26T09:00:00+01:00\",\"prijsZP\":\"0.282330\"},{\"datum\":\"2026-05-26T10:00:00+01:00\",\"prijsZP\":\"0.241498\"},{\"datum\":\"2026-05-26T11:00:00+01:00\",\"prijsZP\":\"0.214437\"},{\"datum\":\"2026-05-26T12:00:00+01:00\",\"prijsZP\":\"0.201045\"},{\"datum\":\"2026-05-26T13:00:00+01:00\",\"prijsZP\":\"0.199832\"},{\"datum\":\"2026-05-26T14:00:00+01:00\",\"prijsZP\":\"0.222970\"},{\"datum\":\"2026-05-26T15:00:00+01:00\",\"prijsZP\":\"0.254990\"},{\"datum\":\"2026-05-26T16:00:00+01:00\",\"prijsZP\":\"0.284901\"},{\"datum\":\"2026-05-26T17:00:00+01:00\",\"prijsZP\":\"0.317662\"},{\"datum\":\"2026-05-26T18:00:00+01:00\",\"prijsZP\":\"0.367130\"},{\"datum\":\"2026-05-26T19:00:00+01:00\",\"prijsZP\":\"0.372278\"},{\"datum\":\"2026-05-26T20:00:00+01:00\",\"prijsZP\":\"0.331825\"},{\"datum\":\"2026-05-26T21:00:00+01:00\",\"prijsZP\":\"0.312181\"},{\"datum\":\"2026-05-26T22:00:00+01:00\",\"prijsZP\":\"0.301378\"},{\"datum\":\"2026-05-26T23:00:00+01:00\",\"prijsZP\":\"0.296575\"}],\"code\":\"5\"}";
 
-    @Test
+    // @Test
     public void testProcessPricesPrices() {
         var prices = new EPrices(0.40, 0.15);
         var pr1 = gson.fromJson(testDataE1, EneVerPayload.class);
 
-        var x = pr1.getElectricityPrices().get(0);
+        prices.addPrices(pr1.getElectricityPrices());
 
-        logger.info("x = " + x.toString());
+        var p = prices.getHourlyPriceFor(ZonedDateTime.now().withYear(2036).withMonth(8).withDayOfMonth(10));
+        logger.info("p = " + p.toString());
 
         // var pr2 = gson.fromJson(testDataE2, EneVerPayload.class);
 

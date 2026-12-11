@@ -38,6 +38,13 @@
 
 		</instruction-set>
 
+		<instruction-set targetVersion="5">
+			<add-channel id="electricity-hourly-price">
+				<type>enever:channel-price</type>
+			</add-channel>
+
+		</instruction-set>
+
 	</thing-type>
 
 </update:update-descriptions>

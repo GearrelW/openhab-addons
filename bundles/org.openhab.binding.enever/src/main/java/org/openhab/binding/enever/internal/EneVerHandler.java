@@ -253,6 +253,11 @@ public class EneVerHandler extends BaseThingHandler {
             }
             averageElectricityPrice = prijs;
         }
+
+        prijs = ePrices.getHourlyPriceFor(now);
+        if (prijs.isValid()) {
+            updateState(EneVerBindingConstants.CHANNEL_ELECTRICITY_HOURLY_PRICE, new DecimalType(prijs.getPrijs()));
+        }
     }
 
     /**
