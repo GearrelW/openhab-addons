@@ -31,6 +31,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 
+import org.eclipse.jetty.client.transport.HttpClientTransportDynamic;
+import org.eclipse.jetty.io.ClientConnector;
 import org.eclipse.jetty.util.ssl.SslContextFactory;
 import org.eclipse.jetty.util.thread.QueuedThreadPool;
 import org.eclipse.jetty.websocket.client.ClientUpgradeRequest;
@@ -44,6 +46,7 @@ import org.openhab.binding.loxone.internal.types.LxState;
 import org.openhab.binding.loxone.internal.types.LxStateUpdate;
 import org.openhab.binding.loxone.internal.types.LxUuid;
 import org.openhab.core.config.core.Configuration;
+import org.openhab.core.io.net.http.WebSocketFactory;
 import org.openhab.core.thing.Channel;
 import org.openhab.core.thing.ChannelUID;
 import org.openhab.core.thing.Thing;
@@ -218,8 +221,15 @@ public class LxServerHandler extends BaseThingHandler implements LxServerHandler
             jettyThreadPool.setDaemon(true);
 
             socket = new LxWebSocket(debugId, this, bindingConfig, host);
-            wsClient = new WebSocketClient(new SslContextFactory.Client(true));
-            wsClient.setExecutor(jettyThreadPool);
+            SslContextFactory.Client sslContextFactory = new SslContextFactory.Client(true);
+            ClientConnector clientConnector = new ClientConnector();
+            clientConnector.setSslContextFactory(sslContextFactory);
+            org.eclipse.jetty.client.HttpClient internalHttpClient = new org.eclipse.jetty.client.HttpClient(
+                    new HttpClientTransportDynamic(clientConnector));
+            internalHttpClient.setExecutor(jettyThreadPool);
+            wsClient = new WebSocketClient(internalHttpClient);
+            // Jetty's default of 30 s would close the connection between keep-alive messages (240 s by default)
+            wsClient.setIdleTimeout(WebSocketFactory.DEFAULT_IDLE_TIMEOUT);
             if (debugId > 1) {
                 reconnectDelay.set(0);
             }

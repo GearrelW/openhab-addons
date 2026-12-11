@@ -20,25 +20,26 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
-import javax.ws.rs.HttpMethod;
-import javax.ws.rs.core.MediaType;
-
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 import org.openhab.binding.netatmo.internal.api.NetatmoException;
 import org.openhab.binding.netatmo.internal.api.WebhookApi;
 import org.openhab.binding.netatmo.internal.api.data.EventType;
 import org.openhab.binding.netatmo.internal.api.data.NetatmoConstants.ServiceError;
+import org.openhab.binding.netatmo.internal.api.dto.Dashboard;
 import org.openhab.binding.netatmo.internal.api.dto.Webhook;
 import org.openhab.binding.netatmo.internal.api.dto.WebhookEvent;
 import org.openhab.binding.netatmo.internal.deserialization.NADeserializer;
 import org.openhab.binding.netatmo.internal.handler.ApiBridgeHandler;
-import org.openhab.binding.netatmo.internal.handler.capability.Capability;
-import org.osgi.service.http.HttpService;
+import org.openhab.binding.netatmo.internal.handler.CommonInterface;
+import org.ops4j.pax.web.service.http.HttpService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.ws.rs.HttpMethod;
+import jakarta.ws.rs.core.MediaType;
 
 /**
  * HTTP servlet for Netatmo Webhook.
@@ -49,12 +50,11 @@ import org.slf4j.LoggerFactory;
 public abstract class WebhookServlet extends NetatmoServlet {
     private static final long serialVersionUID = -354583910860541214L;
 
-    private final Map<String, Capability> dataListeners = new ConcurrentHashMap<>();
+    private final Map<String, CommonInterface> dataListeners = new ConcurrentHashMap<>();
     private final Logger logger = LoggerFactory.getLogger(WebhookServlet.class);
     private final WebhookApi api;
     private final NADeserializer deserializer;
     private @Nullable URI currentUri;
-
     private boolean hooked;
 
     protected WebhookServlet(ApiBridgeHandler handler, HttpService httpService, NADeserializer deserializer,
@@ -84,8 +84,7 @@ public abstract class WebhookServlet extends NetatmoServlet {
             logger.info("Releasing webhook");
             try {
                 List<Webhook> currentHooks = api.getWebhooks();
-                URI uri = currentUri;
-                if (uri != null) {
+                if (currentUri instanceof URI uri) {
                     currentHooks.removeIf(url -> url.getUri().equals(uri));
                 }
                 if (currentHooks.isEmpty()) {
@@ -143,12 +142,13 @@ public abstract class WebhookServlet extends NetatmoServlet {
     }
 
     @Override
+    @NonNullByDefault({})
     protected void service(HttpServletRequest req, HttpServletResponse resp) throws IOException {
         replyQuick(resp);
         processEvent(new String(req.getInputStream().readAllBytes(), StandardCharsets.UTF_8));
     }
 
-    private void processEvent(String data) {
+    void processEvent(String data) {
         if (!data.isEmpty()) {
             logger.debug("Event received on webhook: {}", data);
             try {
@@ -180,31 +180,42 @@ public abstract class WebhookServlet extends NetatmoServlet {
     }
 
     private void notifyListeners(WebhookEvent event) {
-        event.getNAObjectList().forEach(id -> {
-            if (dataListeners.get(id) instanceof Capability module) {
+        event.getNAObjects().forEach(id -> {
+            Dashboard dashboard = event.getDashboard(id);
+            if (dataListeners.get(id) instanceof CommonInterface handler
+                    && (dashboard != null || event.getEventType().validFor(handler.getModuleType()))) {
                 logger.trace("Dispatching webhook event to {}", id);
-                module.setNewData(event);
+                if (dashboard != null) {
+                    handler.setNewData(dashboard);
+                } else {
+                    handler.setNewData(event.ignoringForThingUpdate());
+                }
             }
         });
     }
 
-    public void registerDataListener(String id, Capability listener) {
-        logger.debug("Registering webhook listener '{}' with capability {}'", id, listener.getClass().getSimpleName());
-        dataListeners.put(id, listener);
+    public synchronized void registerDataListener(CommonInterface handler) {
+        String id = handler.getId();
+        logger.debug("Registering webhook listener for '{}' ({})", handler.getThing().getLabel(), id);
+        dataListeners.put(id, handler);
+        handler.setPushMode(hooked);
     }
 
-    public void unregisterDataListener(String id) {
-        dataListeners.remove(id);
-    }
-
-    private void setHooked(boolean hookSet) {
-        if (hooked != hookSet) {
-            hooked = hookSet;
-            handler.hookState(hooked);
+    public synchronized void unregisterDataListener(String id) {
+        if (dataListeners.remove(id) instanceof CommonInterface listener) {
+            listener.setPushMode(false);
         }
     }
 
-    public boolean hookInstalled() {
+    private synchronized void setHooked(boolean hookSet) {
+        if (hooked != hookSet) {
+            hooked = hookSet;
+            accountHandler.hookState(hooked);
+            dataListeners.values().forEach(listener -> listener.setPushMode(hooked));
+        }
+    }
+
+    public synchronized boolean hookInstalled() {
         return hooked;
     }
 }

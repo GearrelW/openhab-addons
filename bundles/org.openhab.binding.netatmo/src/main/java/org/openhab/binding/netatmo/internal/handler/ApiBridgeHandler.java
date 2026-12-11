@@ -14,10 +14,9 @@ package org.openhab.binding.netatmo.internal.handler;
 
 import static java.util.Comparator.*;
 import static org.openhab.binding.netatmo.internal.NetatmoBindingConstants.*;
+import static org.openhab.binding.netatmo.internal.utils.ChannelTypeUtils.toSwitchType;
 
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -37,15 +36,12 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.BiFunction;
 
-import javax.ws.rs.core.MediaType;
-import javax.ws.rs.core.UriBuilder;
-
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
+import org.eclipse.jetty.client.BytesRequestContent;
+import org.eclipse.jetty.client.ContentResponse;
 import org.eclipse.jetty.client.HttpClient;
-import org.eclipse.jetty.client.api.ContentResponse;
-import org.eclipse.jetty.client.api.Request;
-import org.eclipse.jetty.client.util.InputStreamContentProvider;
+import org.eclipse.jetty.client.Request;
 import org.eclipse.jetty.http.HttpField;
 import org.eclipse.jetty.http.HttpHeader;
 import org.eclipse.jetty.http.HttpMethod;
@@ -95,7 +91,7 @@ import org.openhab.core.thing.binding.BaseBridgeHandler;
 import org.openhab.core.thing.binding.ThingHandlerService;
 import org.openhab.core.types.Command;
 import org.openhab.core.types.RefreshType;
-import org.osgi.service.http.HttpService;
+import org.ops4j.pax.web.service.http.HttpService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -103,6 +99,9 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
+
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.UriBuilder;
 
 /**
  * {@link ApiBridgeHandler} is the handler for a Netatmo API and connects it to the framework.
@@ -262,7 +261,7 @@ public class ApiBridgeHandler extends BaseBridgeHandler implements NetatmoHandle
         connectApi.dispose();
         freeConnectJob();
         connectJob = scheduler.schedule(() -> openConnection(code, redirectUri), delay.toSeconds(), TimeUnit.SECONDS);
-        logger.debug("Reconnection scheduled in {} seconds", delay);
+        logger.debug("Reconnection scheduled in {}", delay);
     }
 
     private void freeConnectJob() {
@@ -297,8 +296,8 @@ public class ApiBridgeHandler extends BaseBridgeHandler implements NetatmoHandle
     @Override
     public void handleCommand(ChannelUID channelUID, Command command) {
         if (command == RefreshType.REFRESH && CHANNEL_HOOK_SET.equals(channelUID.getIdWithoutGroup())) {
-            updateState(hookSetChannelUID,
-                    webhookServlet != null ? OnOffType.from(webhookServlet.hookInstalled()) : OnOffType.OFF);
+            WebhookServlet servlet = webhookServlet;
+            updateState(hookSetChannelUID, servlet != null ? toSwitchType(servlet.hookInstalled()) : OnOffType.OFF);
         }
     }
 
@@ -326,7 +325,7 @@ public class ApiBridgeHandler extends BaseBridgeHandler implements NetatmoHandle
             throw new NetatmoException("Connection pending, no other request accepted in the meantime.");
         }
 
-        logger.debug("executeUri {}  {} ", method.toString(), uri);
+        logger.debug("executeUri {}  {}", method.toString(), uri);
 
         Request request = httpClient.newRequest(uri).method(method).timeout(TIMEOUT_S, TimeUnit.SECONDS);
 
@@ -335,13 +334,16 @@ public class ApiBridgeHandler extends BaseBridgeHandler implements NetatmoHandle
                 prepareReconnection("@text/status-bridge-offline", null, null);
                 throw new NetatmoException("Not authenticated");
             }
-            connectApi.getAuthorization().ifPresent(auth -> request.header(HttpHeader.AUTHORIZATION, auth));
+            connectApi.getAuthorization()
+                    .ifPresent(auth -> request.headers(h -> h.add(HttpHeader.AUTHORIZATION, auth)));
 
             handlePayload(method, payload, contentType, request);
             handleRequestCounter();
 
-            logger.trace(" -with headers: {} ",
-                    String.join(", ", request.getHeaders().stream().map(HttpField::toString).toList()));
+            if (logger.isTraceEnabled()) {
+                logger.trace(" -with headers: {}",
+                        String.join(", ", request.getHeaders().stream().map(HttpField::toString).toList()));
+            }
 
             throttleApiRequestRate();
             ContentResponse response = request.send();
@@ -450,12 +452,9 @@ public class ApiBridgeHandler extends BaseBridgeHandler implements NetatmoHandle
             return;
         }
 
-        InputStream stream = new ByteArrayInputStream(payload.getBytes(StandardCharsets.UTF_8));
-        try (InputStreamContentProvider inputStreamContentProvider = new InputStreamContentProvider(stream)) {
-            request.content(inputStreamContentProvider, contentType);
-            request.header(HttpHeader.ACCEPT, MediaType.APPLICATION_JSON);
-        }
-        logger.trace(" -with payload: {} ", payload);
+        request.body(new BytesRequestContent(contentType, payload.getBytes(StandardCharsets.UTF_8)));
+        request.headers(h -> h.add(HttpHeader.ACCEPT, MediaType.APPLICATION_JSON));
+        logger.trace(" -with payload: {}", payload);
     }
 
     private void throttleApiRequestRate() throws InterruptedException {
@@ -474,8 +473,7 @@ public class ApiBridgeHandler extends BaseBridgeHandler implements NetatmoHandle
 
             long waitNanos = requestsWindowInNanos.getFirst() + ONE_SECOND_IN_NANOS - now;
             if (waitNanos > 0) {
-                logger.trace("Rate limit reached ({} req/s), waiting {} ms", MAX_REQUESTS_PER_SECOND,
-                        TimeUnit.NANOSECONDS.toMillis(waitNanos));
+                logger.trace("Rate limit reached ({} req/s), waiting {} ns", MAX_REQUESTS_PER_SECOND, waitNanos);
                 TimeUnit.NANOSECONDS.sleep(waitNanos);
             }
         }

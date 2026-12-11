@@ -309,6 +309,40 @@ public class MiIoBasicHandlerValueInParametersTest {
     }
 
     @Test
+    public void legacyEmptyWithUpToOneParameterIsUnchanged() {
+        handler.loadChannel("\"type\": \"Switch\"", "[{\"command\": \"set_x\", \"parameterType\": \"EMPTY\"}]");
+        assertEquals(List.of("set_x[[]]"), handler.send(OnOffType.ON));
+
+        handler.loadChannel("\"type\": \"Switch\"",
+                "[{\"command\": \"set_x\", \"parameterType\": \"EMPTY\", \"parameters\": [\"a\"]}]");
+        assertEquals(List.of("set_x[[\"a\"]]"), handler.send(OnOffType.ON));
+    }
+
+    @Test
+    public void emptyWithSeveralParametersSendsThemAsWritten() {
+        handler.loadChannel("\"type\": \"Switch\"",
+                "[{\"command\": \"set_x\", \"parameterType\": \"EMPTY\", \"parameters\": [\"a\", 2]}]");
+        assertEquals(List.of("set_x[\"a\",2]"), handler.send(OnOffType.ON));
+
+        handler.loadChannel("\"type\": \"Switch\", \"siid\": 2, \"piid\": 1", """
+                [{"command": "set_properties", "parameterType": "EMPTY", "parameters": [
+                {"did": "a", "siid": 2, "piid": 1, "value": 1}, {"did": "b", "siid": 2, "piid": 2, "value": 0}]}]
+                """);
+        assertEquals(List.of(
+                "set_properties[{\"did\":\"a\",\"siid\":2,\"piid\":1,\"value\":1},{\"did\":\"b\",\"siid\":2,\"piid\":2,\"value\":0}]"),
+                handler.send(OnOffType.ON));
+    }
+
+    @Test
+    public void emptyWithReturnValueIsUnchanged() {
+        handler.loadChannel("\"type\": \"String\"", """
+                [{"command": "set_x", "parameterType": "EMPTY", "parameters": ["a", "b"],
+                "condition": {"name": "matchValue", "parameters": [{"matchValue": "go", "returnValue": 7}]}}]
+                """);
+        assertEquals(List.of("set_x[7,\"b\"]"), handler.send(new StringType("go")));
+    }
+
+    @Test
     public void valueIsInsertedInsideParameterOfLegacyCommand() {
         handler.loadChannel("\"type\": \"Number\"",
                 "[{\"command\": \"set_x\", \"parameterType\": \"NUMBER\", \"parameters\": [\"a\", {\"key\": \"$value$\", \"text\": \"v$value$\"}]}]");
@@ -407,15 +441,48 @@ public class MiIoBasicHandlerValueInParametersTest {
         String powerOn = "set_properties[{\"did\":\"on1\",\"siid\":3,\"piid\":1,\"value\":true}]";
         String bright50 = "set_properties[{\"did\":\"brightness1\",\"siid\":3,\"piid\":3,\"value\":50}]";
 
-        assertEquals(
-                List.of("set_properties[{\"did\":\"color\",\"siid\":3,\"piid\":5,\"value\":128}]", bright50, powerOn),
+        String color = "set_properties[{\"did\":\"color\",\"siid\":3,\"piid\":5,\"value\":%d}]";
+
+        assertEquals(List.of(color.formatted(255), bright50, powerOn),
                 handler.send("color", new HSBType("240,100,50")));
         assertEquals(List.of(bright50, powerOn), handler.send("color", new PercentType(50)));
         assertEquals(List.of(powerOff), handler.send("color", OnOffType.OFF));
-        // the color itself is also sent, converted with the HSB brightness (black), see the COLOR conversion
-        List<String> sent = handler.send("color", new HSBType("240,100,0"));
-        assertEquals(powerOff, sent.get(sent.size() - 1));
+        assertEquals(List.of(color.formatted(0), powerOff), handler.send("color", new HSBType("240,100,0")));
         assertEquals(List.of(powerOff), handler.send("brightness1", OnOffType.OFF));
+    }
+
+    @Test
+    public void colorIsSentAtFullBrightnessWithBrightnessActionAndTransformation() throws IOException {
+        handler.loadDatabase("yeelink.light.color1.json");
+
+        assertEquals(List.of("set_rgb[255,\"smooth\",500]", "set_bright[50,\"smooth\",500]",
+                "set_power[\"on\",\"smooth\",500]"), handler.send("rgbColor", new HSBType("240,100,50")));
+    }
+
+    @Test
+    public void colorStaysDimmedWhenTheBrightnessIsNotSent() throws IOException {
+        handler.loadDatabase("yeelink.light.color1.json");
+        String powerOff = "set_power[\"off\",\"smooth\",500]";
+
+        assertEquals(List.of("set_rgb[0,\"smooth\",500]", powerOff),
+                handler.send("rgbColor", new HSBType("240,100,0")));
+        assertEquals(List.of("set_rgb[1,\"smooth\",500]", powerOff),
+                handler.send("rgbColor", new HSBType("240,100,0.5")));
+    }
+
+    @Test
+    public void colorKeepsTheBrightnessWithoutBrightnessAction() {
+        handler.loadChannel("\"type\": \"Color\", \"transformation\": \"addBrightToHSVPower\"",
+                "[{\"command\": \"set_rgb\", \"parameterType\": \"COLOR\", \"condition\": {\"name\": \"HSBOnly\"}}]");
+
+        assertEquals(List.of("set_rgb[128]"), handler.send(new HSBType("240,100,50")));
+    }
+
+    @Test
+    public void colorWithBrightnessInTheValueIsUnchanged() throws IOException {
+        handler.loadDatabase("lumi.gateway.mieu01.json");
+
+        assertEquals(List.of("set_night_light_rgb[838860928]"), handler.send("nightlight", new HSBType("240,100,50")));
     }
 
     @ParameterizedTest

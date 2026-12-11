@@ -21,13 +21,15 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
+import org.eclipse.jetty.client.ContentResponse;
 import org.eclipse.jetty.client.HttpClient;
-import org.eclipse.jetty.client.api.ContentProvider;
-import org.eclipse.jetty.client.api.ContentResponse;
-import org.eclipse.jetty.client.api.Request;
+import org.eclipse.jetty.client.Request;
+import org.eclipse.jetty.io.Content;
 import org.junit.jupiter.api.Test;
 import org.openhab.binding.dreame.internal.model.DreameDevice;
 import org.openhab.binding.dreame.internal.model.DreameVacuumAction;
@@ -49,17 +51,15 @@ class DreameVacuumCommandTest {
         Fixture f = new Fixture();
         List<String> bodies = new ArrayList<>();
         doAnswer(invocation -> {
-            ContentProvider content = invocation.getArgument(0);
-            StringBuilder body = new StringBuilder();
-            content.forEach(buffer -> body.append(StandardCharsets.UTF_8.decode(buffer.duplicate())));
-            bodies.add(body.toString());
+            Request.Content content = invocation.getArgument(0);
+            bodies.add(Content.Source.asString(content, StandardCharsets.UTF_8));
             return f.request;
-        }).when(f.request).content(any(ContentProvider.class));
+        }).when(f.request).body(any(Request.Content.class));
         doReturn(response("{\"code\":0,\"data\":{\"result\":[{\"siid\":4,\"piid\":23,\"code\":0,\"value\":5120}]}}"),
                 response("{\"code\":0,\"data\":{\"result\":[{\"siid\":4,\"piid\":23,\"code\":0}]}}")).when(f.request)
                 .send();
 
-        f.client.getVacuumProperties(device("dreame.vacuum.r9445d"), () -> true);
+        f.client.getVacuumProperties(device("dreame.vacuum.r9445d"), channel -> false, () -> true);
         f.client.setVacuumSetting(device("dreame.vacuum.r9445d"), DreameVacuumSetting.CLEANING_MODE, 0, () -> true);
 
         var property = JsonParser.parseString(bodies.getLast()).getAsJsonObject().getAsJsonObject("data")
@@ -72,18 +72,16 @@ class DreameVacuumCommandTest {
         Fixture f = new Fixture();
         List<String> bodies = new ArrayList<>();
         doAnswer(invocation -> {
-            ContentProvider content = invocation.getArgument(0);
-            StringBuilder body = new StringBuilder();
-            content.forEach(buffer -> body.append(StandardCharsets.UTF_8.decode(buffer.duplicate())));
-            bodies.add(body.toString());
+            Request.Content content = invocation.getArgument(0);
+            bodies.add(Content.Source.asString(content, StandardCharsets.UTF_8));
             return f.request;
-        }).when(f.request).content(any(ContentProvider.class));
+        }).when(f.request).body(any(Request.Content.class));
         doReturn(response("{\"code\":0,\"data\":{\"result\":[{\"siid\":4,\"piid\":23,\"code\":0,\"value\":2}]}}"),
                 response("{\"code\":0,\"data\":{\"result\":[{\"siid\":4,\"piid\":23,\"code\":0}]}}")).when(f.request)
                 .send();
         DreameDevice device = device("dreame.vacuum.p2008");
 
-        f.client.getVacuumProperties(device, () -> true);
+        f.client.getVacuumProperties(device, channel -> false, () -> true);
         f.client.setVacuumSetting(device, DreameVacuumSetting.CLEANING_MODE, 0, () -> true);
 
         var property = JsonParser.parseString(bodies.getLast()).getAsJsonObject().getAsJsonObject("data")
@@ -96,12 +94,10 @@ class DreameVacuumCommandTest {
         Fixture f = new Fixture();
         List<String> bodies = new ArrayList<>();
         doAnswer(invocation -> {
-            ContentProvider content = invocation.getArgument(0);
-            StringBuilder body = new StringBuilder();
-            content.forEach(buffer -> body.append(StandardCharsets.UTF_8.decode(buffer.duplicate())));
-            bodies.add(body.toString());
+            Request.Content content = invocation.getArgument(0);
+            bodies.add(Content.Source.asString(content, StandardCharsets.UTF_8));
             return f.request;
-        }).when(f.request).content(any(ContentProvider.class));
+        }).when(f.request).body(any(Request.Content.class));
         doReturn(response("{\"code\":0,\"data\":{\"result\":{\"code\":0}}}")).when(f.request).send();
 
         f.client.cleanVacuumRooms(device("dreame.vacuum.r9445d"), List.of(3, 7), 2, 1, () -> true);
@@ -121,12 +117,10 @@ class DreameVacuumCommandTest {
         Fixture f = new Fixture();
         List<String> bodies = new ArrayList<>();
         doAnswer(invocation -> {
-            ContentProvider content = invocation.getArgument(0);
-            StringBuilder body = new StringBuilder();
-            content.forEach(buffer -> body.append(StandardCharsets.UTF_8.decode(buffer.duplicate())));
-            bodies.add(body.toString());
+            Request.Content content = invocation.getArgument(0);
+            bodies.add(Content.Source.asString(content, StandardCharsets.UTF_8));
             return f.request;
-        }).when(f.request).content(any(ContentProvider.class));
+        }).when(f.request).body(any(Request.Content.class));
         doReturn(response("{\"code\":0,\"data\":{\"result\":[{\"did\":\"test\",\"siid\":4,\"piid\":4,\"code\":0}]}}"))
                 .when(f.request).send();
 
@@ -146,12 +140,10 @@ class DreameVacuumCommandTest {
         Fixture f = new Fixture();
         List<String> bodies = new ArrayList<>();
         doAnswer(invocation -> {
-            ContentProvider content = invocation.getArgument(0);
-            StringBuilder body = new StringBuilder();
-            content.forEach(buffer -> body.append(StandardCharsets.UTF_8.decode(buffer.duplicate())));
-            bodies.add(body.toString());
+            Request.Content content = invocation.getArgument(0);
+            bodies.add(Content.Source.asString(content, StandardCharsets.UTF_8));
             return f.request;
-        }).when(f.request).content(any(ContentProvider.class));
+        }).when(f.request).body(any(Request.Content.class));
         doReturn(response("{\"code\":0,\"data\":{\"result\":[{\"code\":0}]}}")).when(f.request).send();
 
         f.client.setVacuumSetting(device("dreame.vacuum.r9445d"), DreameVacuumSetting.DRYING_TIME, 3, () -> true);
@@ -174,12 +166,10 @@ class DreameVacuumCommandTest {
         Fixture f = new Fixture();
         List<String> bodies = new ArrayList<>();
         doAnswer(invocation -> {
-            ContentProvider content = invocation.getArgument(0);
-            StringBuilder body = new StringBuilder();
-            content.forEach(buffer -> body.append(StandardCharsets.UTF_8.decode(buffer.duplicate())));
-            bodies.add(body.toString());
+            Request.Content content = invocation.getArgument(0);
+            bodies.add(Content.Source.asString(content, StandardCharsets.UTF_8));
             return f.request;
-        }).when(f.request).content(any(ContentProvider.class));
+        }).when(f.request).body(any(Request.Content.class));
         doReturn(response("{\"code\":0,\"data\":{\"result\":{\"code\":0}}}")).when(f.request).send();
         int[][] expected = { { 2, 1 }, { 2, 2 }, { 3, 1 }, { 4, 2 }, { 7, 1 }, { 15, 1 }, { 4, 4 }, { 4, 4 }, { 4, 4 },
                 { 4, 4 } };
@@ -236,12 +226,10 @@ class DreameVacuumCommandTest {
         Fixture f = new Fixture();
         List<String> bodies = new ArrayList<>();
         doAnswer(invocation -> {
-            ContentProvider content = invocation.getArgument(0);
-            StringBuilder body = new StringBuilder();
-            content.forEach(buffer -> body.append(StandardCharsets.UTF_8.decode(buffer.duplicate())));
-            bodies.add(body.toString());
+            Request.Content content = invocation.getArgument(0);
+            bodies.add(Content.Source.asString(content, StandardCharsets.UTF_8));
             return f.request;
-        }).when(f.request).content(any(ContentProvider.class));
+        }).when(f.request).body(any(Request.Content.class));
         doReturn(response(
                 "{\"code\":0,\"data\":{\"result\":{\"code\":0,\"out\":[{\"piid\":1,\"value\":\"map-data\"}]}}}"))
                 .when(f.request).send();
@@ -270,12 +258,10 @@ class DreameVacuumCommandTest {
             return f.request;
         });
         doAnswer(invocation -> {
-            ContentProvider content = invocation.getArgument(0);
-            StringBuilder body = new StringBuilder();
-            content.forEach(buffer -> body.append(StandardCharsets.UTF_8.decode(buffer.duplicate())));
-            bodies.add(body.toString());
+            Request.Content content = invocation.getArgument(0);
+            bodies.add(Content.Source.asString(content, StandardCharsets.UTF_8));
             return f.request;
-        }).when(f.request).content(any(ContentProvider.class));
+        }).when(f.request).body(any(Request.Content.class));
         doReturn(response(
                 "{\"code\":0,\"data\":{\"result\":{\"code\":0,\"out\":[{\"piid\":3,\"value\":\"ali_dreame/LN997047/2089995067/1\"}]}}}"),
                 response(
@@ -365,12 +351,11 @@ class DreameVacuumCommandTest {
         Fixture f = new Fixture();
         List<String> bodies = new ArrayList<>();
         doAnswer(invocation -> {
-            ContentProvider content = invocation.getArgument(0);
-            StringBuilder body = new StringBuilder();
-            content.forEach(buffer -> body.append(StandardCharsets.UTF_8.decode(buffer.duplicate())));
-            bodies.add(body.toString());
+            Request.Content content = invocation.getArgument(0);
+            String body = Content.Source.asString(content, StandardCharsets.UTF_8);
+            bodies.add(body);
             return f.request;
-        }).when(f.request).content(any(ContentProvider.class));
+        }).when(f.request).body(any(Request.Content.class));
         doReturn(response("""
                 {"code":0,"data":{"result":[
                 {"siid":3,"piid":1,"code":0,"value":99},
@@ -381,17 +366,30 @@ class DreameVacuumCommandTest {
                 {"siid":4,"piid":7,"code":0,"value":1},
                 {"siid":9,"piid":2,"code":0,"value":87},
                 {"siid":12,"piid":3,"code":0,"value":42}]}}
-                """)).when(f.request).send();
-        assertEquals(new DreameVacuumProperties(Map.of("3/1", 99, "2/2", 0, "4/7", 1, "9/2", 87, "12/3", 42), Map.of()),
-                f.client.getVacuumProperties(device("dreame.vacuum.r9445d"), () -> true));
-        var data = JsonParser.parseString(bodies.getFirst()).getAsJsonObject().getAsJsonObject("data");
-        assertEquals("get_properties", data.get("method").getAsString());
-        var parameters = data.getAsJsonArray("params");
+                """), response("""
+                {"code":0,"data":{"result":[{"siid":4,"piid":20,"code":0,"value":1}]}}
+                """), response("{\"code\":0,\"data\":{\"result\":[]}}")).when(f.request).send();
+        assertEquals(
+                new DreameVacuumProperties(Map.of("3/1", 99, "2/2", 0, "4/7", 1, "9/2", 87, "12/3", 42, "4/20", 1),
+                        Map.of()),
+                f.client.getVacuumProperties(device("dreame.vacuum.r9445d"), channel -> true, () -> true));
+        assertEquals(List.of(30, 12, 12, 12, 6), bodies.stream().map(body -> JsonParser.parseString(body)
+                .getAsJsonObject().getAsJsonObject("data").getAsJsonArray("params").size()).toList());
         int[][] expected = { { 0, 2, 1 }, { 1, 2, 2 }, { 2, 3, 1 }, { 3, 3, 2 }, { 4, 4, 1 }, { 5, 4, 2 }, { 6, 4, 3 },
                 { 7, 4, 4 }, { 8, 4, 5 }, { 9, 4, 7 }, { 10, 4, 23 }, { 11, 4, 25 }, { 12, 4, 40 }, { 13, 4, 50 },
                 { 14, 9, 1 }, { 15, 9, 2 }, { 16, 10, 1 }, { 17, 10, 2 }, { 18, 11, 1 }, { 19, 11, 2 }, { 20, 12, 2 },
                 { 21, 12, 3 }, { 22, 12, 4 }, { 23, 16, 1 }, { 24, 16, 2 }, { 25, 18, 1 }, { 26, 18, 2 }, { 27, 20, 1 },
-                { 28, 20, 2 }, { 29, 15, 3 } };
+                { 28, 20, 2 }, { 29, 15, 3 }, { 30, 4, 20 }, { 31, 4, 41 }, { 32, 4, 58 }, { 33, 4, 60 }, { 34, 4, 63 },
+                { 35, 4, 64 }, { 36, 17, 1 }, { 37, 17, 2 }, { 38, 19, 1 }, { 39, 19, 2 }, { 40, 24, 1 }, { 41, 24, 2 },
+                { 42, 25, 1 }, { 43, 25, 2 }, { 44, 26, 1 }, { 45, 26, 2 }, { 46, 27, 1 }, { 47, 27, 2 }, { 48, 27, 3 },
+                { 49, 27, 4 }, { 50, 27, 5 }, { 51, 27, 9 }, { 52, 27, 15 }, { 53, 27, 18 }, { 54, 27, 26 },
+                { 55, 27, 27 }, { 56, 29, 1 }, { 57, 29, 2 }, { 58, 30, 1 }, { 59, 30, 2 }, { 60, 31, 1 },
+                { 61, 31, 2 }, { 62, 32, 1 }, { 63, 32, 2 }, { 64, 33, 1 }, { 65, 33, 2 }, { 66, 35, 1 }, { 67, 35, 2 },
+                { 68, 37, 1 }, { 69, 37, 2 }, { 70, 38, 1 }, { 71, 38, 2 } };
+        var parameters = bodies.stream()
+                .map(body -> JsonParser.parseString(body).getAsJsonObject().getAsJsonObject("data"))
+                .peek(data -> assertEquals("get_properties", data.get("method").getAsString()))
+                .flatMap(data -> data.getAsJsonArray("params").asList().stream()).toList();
         assertEquals(expected.length, parameters.size());
         for (int i = 0; i < expected.length; i++) {
             var parameter = parameters.get(i).getAsJsonObject();
@@ -402,16 +400,70 @@ class DreameVacuumCommandTest {
     }
 
     @Test
+    void keepsBaseStatusWhenAnOptionalPropertyGroupFails() throws Exception {
+        Fixture f = new Fixture();
+        ContentResponse baseResponse = response(
+                "{\"code\":0,\"data\":{\"result\":[{\"siid\":3,\"piid\":1,\"code\":0,\"value\":99}]}}");
+        doReturn(baseResponse).doThrow(new TimeoutException("test timeout")).when(f.request).send();
+
+        assertEquals(new DreameVacuumProperties(Map.of("3/1", 99), Map.of()),
+                f.client.getVacuumProperties(device("dreame.vacuum.r9445d"), channel -> true, () -> true));
+        verify(f.request, times(2)).send();
+    }
+
+    @Test
+    void skipsGroupsWithoutLinkedChannelsAndAllowsCommandsBetweenRequests() throws Exception {
+        Fixture f = new Fixture();
+        DreameDevice vacuum = device("dreame.vacuum.r9445d");
+        List<Integer> propertyCounts = new ArrayList<>();
+        doAnswer(invocation -> {
+            Request.Content content = invocation.getArgument(0);
+            var data = JsonParser.parseString(Content.Source.asString(content, StandardCharsets.UTF_8))
+                    .getAsJsonObject().getAsJsonObject("data");
+            if ("get_properties".equals(data.get("method").getAsString())) {
+                propertyCounts.add(data.getAsJsonArray("params").size());
+            }
+            return f.request;
+        }).when(f.request).body(any(Request.Content.class));
+        ContentResponse base = response(
+                "{\"code\":0,\"data\":{\"result\":[{\"siid\":3,\"piid\":1,\"code\":0,\"value\":99}]}}");
+        ContentResponse optional = response("{\"code\":0,\"data\":{\"result\":[]}}");
+        ContentResponse action = response("{\"code\":0,\"data\":{\"result\":{\"code\":0}}}");
+        doReturn(base, base, optional, action, optional).when(f.request).send();
+
+        f.client.getVacuumProperties(vacuum, channel -> false, () -> true);
+        assertEquals(List.of(30), propertyCounts);
+
+        f.client.getVacuumProperties(vacuum, channel -> {
+            if ("relocation-status".equals(channel)) {
+                return true;
+            }
+            if ("water-outlet-filter-time-left".equals(channel)) {
+                assertEquals(List.of(30, 30, 12), propertyCounts);
+                FutureTask<Boolean> pause = new FutureTask<>(() -> {
+                    f.client.callVacuumAction(vacuum, DreameVacuumAction.PAUSE, () -> true);
+                    return true;
+                });
+                Thread.startVirtualThread(pause);
+                assertTrue(assertDoesNotThrow(() -> pause.get(2, TimeUnit.SECONDS)));
+                return true;
+            }
+            return false;
+        }, () -> true);
+
+        assertEquals(List.of(30, 30, 12, 6), propertyCounts);
+        verify(f.request, times(5)).send();
+    }
+
+    @Test
     void readsMapListReferenceFromPropertySixEight() throws Exception {
         Fixture f = new Fixture();
         List<String> bodies = new ArrayList<>();
         doAnswer(invocation -> {
-            ContentProvider content = invocation.getArgument(0);
-            StringBuilder body = new StringBuilder();
-            content.forEach(buffer -> body.append(StandardCharsets.UTF_8.decode(buffer.duplicate())));
-            bodies.add(body.toString());
+            Request.Content content = invocation.getArgument(0);
+            bodies.add(Content.Source.asString(content, StandardCharsets.UTF_8));
             return f.request;
-        }).when(f.request).content(any(ContentProvider.class));
+        }).when(f.request).body(any(Request.Content.class));
         doReturn(response("""
                 {"code":0,"data":{"result":[{"siid":6,"piid":8,"code":0,
                 "value":"{\\"object_name\\":\\"ali_dreame/device/map-list\\",\\"md5\\":\\"private\\"}"}]}}
@@ -432,13 +484,13 @@ class DreameVacuumCommandTest {
                 "[{\"siid\":2,\"piid\":2,\"code\":\"0\",\"value\":0}]")) {
             doReturn(response("{\"code\":0,\"data\":{\"result\":" + value + "}}")).when(f.request).send();
             assertThrows(DreameCloudException.class,
-                    () -> f.client.getVacuumProperties(device("dreame.vacuum.r9445d"), () -> true));
+                    () -> f.client.getVacuumProperties(device("dreame.vacuum.r9445d"), channel -> false, () -> true));
         }
         clearInvocations(f.request);
         assertThrows(DreameCloudException.class,
-                () -> f.client.getVacuumProperties(device("dreame.vacuum.r9445d"), () -> false));
+                () -> f.client.getVacuumProperties(device("dreame.vacuum.r9445d"), channel -> false, () -> false));
         assertThrows(DreameCloudException.class,
-                () -> f.client.getVacuumProperties(device("dreame.vacuum.other"), () -> true));
+                () -> f.client.getVacuumProperties(device("dreame.vacuum.other"), channel -> false, () -> true));
         verify(f.request, never()).send();
     }
 
