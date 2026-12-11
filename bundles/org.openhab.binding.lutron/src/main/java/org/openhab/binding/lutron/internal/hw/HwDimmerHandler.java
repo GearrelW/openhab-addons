@@ -13,9 +13,11 @@
 package org.openhab.binding.lutron.internal.hw;
 
 import static org.openhab.binding.lutron.internal.LutronBindingConstants.CHANNEL_LIGHTLEVEL;
+import static org.openhab.binding.lutron.internal.hw.HwConstants.CHANNEL_TAP;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
+import org.openhab.binding.lutron.internal.keypad.ButtonEvent;
 import org.openhab.core.library.types.OnOffType;
 import org.openhab.core.library.types.PercentType;
 import org.openhab.core.thing.Bridge;
@@ -136,6 +138,18 @@ public class HwDimmerHandler extends BaseThingHandler {
 
         String cmd = String.format("FADEDIM, %s, %s, 0, %s", level, fadeTime, address);
         bridgeHandler.sendCommand(cmd);
+    }
+
+    /**
+     * Passes a tap on the dimmer's switch on to the {@code tap} channel.
+     */
+    void handleTap(ButtonEvent event) {
+        if (thing.getChannel(CHANNEL_TAP) != null) {
+            // L232 reports the release after a hold, as for keypad buttons
+            for (String triggerEvent : event.triggerEvents(false)) {
+                triggerChannel(CHANNEL_TAP, triggerEvent);
+            }
+        }
     }
 
     public void handleLevelChange(Integer level) {
