@@ -65,7 +65,6 @@ public class IntergasGatewayHandler extends BaseThingHandler {
     protected ScheduledExecutorService executorService = this.scheduler;
     private @Nullable ScheduledFuture<?> dataPollingJob;
 
-
     private double lastSetpoint = 0.0;
     private int dailyTotalPower = 0;
 
