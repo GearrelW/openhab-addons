@@ -11,6 +11,32 @@ The Home Assistant Bridge binding (`hassbridge`) connects to a Home Assistant in
 While openHAB offers robust scripting, flexible rule engines, and tailored UIs, Home Assistant's massive contributor base rapidly adds support for new smart home hardware and niche integrations.
 This binding bridges that gap—allowing you to use Home Assistant as an integration backend for hard-to-integrate devices while keeping openHAB as your primary home automation platform.
 
+## Which Home Assistant Binding Should I Use?
+
+openHAB provides two bindings related to Home Assistant, but they serve different purposes.
+
+| Binding                                          | Connects to           | Use it for                                                         |
+|--------------------------------------------------|-----------------------|--------------------------------------------------------------------|
+| [homeassistant](/addons/bindings/homeassistant/) | IoT devices via MQTT  | Devices that publish Home Assistant MQTT Discovery messages.       |
+| `hassbridge` (this binding)                      | Home Assistant server | Devices and entities managed by a running Home Assistant instance. |
+
+In short:
+
+```text
+homeassistant:
+openHAB ↔ MQTT broker ↔ IoT devices
+
+hassbridge:
+openHAB ↔ Home Assistant ↔ IoT devices
+```
+
+The `homeassistant` binding communicates with IoT devices through MQTT and requires an MQTT broker.
+It discovers and controls devices that publish Home Assistant MQTT Discovery messages but does not require a Home Assistant server.
+
+`hassbridge` communicates directly with a running Home Assistant instance through its WebSocket API.
+It requires a Home Assistant server but does not require MQTT.
+Home Assistant handles the device integrations, while `hassbridge` represents Home Assistant devices and entities as native openHAB Things and Channels.
+
 [[toc]]
 
 ## Features
@@ -37,14 +63,13 @@ For full installation options, see the official [Home Assistant Installation Gui
 If running in Docker, a basic setup requires `network_mode: host` to allow mDNS discovery and local API connectivity:
 
 ```yaml
-version: '3.8'
-
 services:
   homeassistant:
     container_name: homeassistant
     image: ghcr.io/home-assistant/home-assistant:stable
     volumes:
       - /opt/homeassistant/config:/config
+      - /opt/homeassistant/media:/media
       - /etc/localtime:/etc/localtime:ro
     restart: unless-stopped
     network_mode: host
@@ -130,6 +155,9 @@ The `device` Thing maps one or more Home Assistant entities to openHAB channels 
 > **Note:** At least one of `deviceId` or `entityIds` must be defined.
 
 For full evaluation semantics and details on composite filtering, see [filtering](doc/filtering.md).
+
+The `device` Thing goes `OFFLINE` when Home Assistant reports all of its entities as `unavailable`, for example when the integration providing them has failed, and back `ONLINE` as soon as any of them becomes available again.
+Individual `unavailable` or `unknown` entities only set their channels to `UNDEF`.
 
 ::: tip
 The device ID can be obtained from **Settings → Devices & Services → Devices**.
